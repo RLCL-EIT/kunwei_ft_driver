@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <xacro:macro name="kunwei_sensor" params="parent sensor_frame:=ft_sensor       xyz:='0 0 0' roll:=0 pitch:=0 yaw:=${2*pi/3} adapter_yaw:=0       native_frame_yaw:=${pi} adapter_height:=0.006 sensor_height:=0.0315       adapter_mesh:='package://kunwei_ft_driver/meshes/50-4-m6-adapter.stl'">
+  <xacro:macro name="kunwei_sensor" params="parent sensor_frame:=ft_sensor       xyz:='0 0 0' roll:=0 pitch:=0 yaw:=${2*pi/3} adapter_yaw:=0       native_frame_yaw:=${pi} adapter_height:=0.006 sensor_height:=0.0315       adapter_mesh:='package://kunwei_ft_driver/meshes/50-4-m6-adapter.stl'
+      adapter_rgba:='0.35 0.38 0.42 1' sensor_rgba:='0.75 0.78 0.82 1'">
     <xacro:property name="cr" value="${cos(roll)}" />
     <xacro:property name="sr" value="${sin(roll)}" />
     <xacro:property name="cp" value="${cos(pitch)}" />
@@ -26,7 +27,7 @@
           <mesh filename="${adapter_mesh}" scale="0.001 0.001 ${0.001*adapter_height/0.006}" />
         </geometry>
         <material name="${sensor_frame}_mount_material">
-          <color rgba="0.35 0.38 0.42 1" />
+          <color rgba="${adapter_rgba}" />
         </material>
       </visual>
     </link>
@@ -41,7 +42,7 @@
           <mesh filename="package://kunwei_ft_driver/meshes/kwr75b.stl" scale="0.001 0.001 ${0.001*sensor_height/0.0315}" />
         </geometry>
         <material name="${sensor_frame}_body_material">
-          <color rgba="0.75 0.78 0.82 1" />
+          <color rgba="${sensor_rgba}" />
         </material>
       </visual>
       <visual name="connector_envelope">

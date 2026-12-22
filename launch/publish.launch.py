@@ -17,6 +17,8 @@ def generate_launch_description():
         ('unit_scale', '9.80665', 'Raw kgf/kgf*m to N/N*m'),
         ('publish_visualization', 'false', 'Enable the additional display stream'),
         ('visualization_rate', '30.0', 'Display stream rate in Hz'),
+        ('target_frame', '', 'TCP frame for the optional transformed wrench'),
+        ('wrench_tcp_topic', ['/', prefix, '/wrench_tcp'], 'Transformed WrenchStamped output'),
         ('wrench_topic', ['/', prefix, '/wrench'], 'WrenchStamped output'),
         ('visualization_topic', ['/', prefix, '/wrench_visualization'], 'Latest wrench for display'),
     ]
@@ -25,6 +27,7 @@ def generate_launch_description():
         'port': ParameterValue(LaunchConfiguration('port'), value_type=int),
         'sensor_prefix': ParameterValue(prefix, value_type=str),
         'frame_id': ParameterValue(LaunchConfiguration('sensor_frame'), value_type=str),
+        'target_frame': ParameterValue(LaunchConfiguration('target_frame'), value_type=str),
         'unit_scale': ParameterValue(LaunchConfiguration('unit_scale'), value_type=float),
         'publish_visualization': ParameterValue(
             LaunchConfiguration('publish_visualization'), value_type=bool),
@@ -39,6 +42,7 @@ def generate_launch_description():
             package='kunwei_ft_driver', executable='kunwei_ft_publisher', output='screen',
             parameters=[parameters],
             remappings=[
+                ([prefix, '/wrench_tcp'], LaunchConfiguration('wrench_tcp_topic')),
                 ([prefix, '/wrench'], LaunchConfiguration('wrench_topic')),
                 ([prefix, '/wrench_visualization'], LaunchConfiguration('visualization_topic')),
             ],

@@ -2,6 +2,9 @@
 #include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/wrench_stamped.hpp>
 #include <std_srvs/srv/trigger.hpp>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/transform_listener.h>
 #include <thread>
 #include <iostream>
 #include <algorithm>
@@ -19,6 +22,7 @@ int main(int argc, char** argv) {
     if (!std::regex_match(prefix, std::regex("[A-Za-z_][A-Za-z0-9_]*(/[A-Za-z_][A-Za-z0-9_]*)*")))
       throw std::invalid_argument("sensor_prefix must be a nonempty relative ROS name without leading/trailing slashes");
     const auto frame=node->declare_parameter<std::string>("frame_id",prefix);
+    const auto target_frame=node->declare_parameter<std::string>("target_frame", "");
     const auto scale=node->declare_parameter<double>("unit_scale",9.80665);
     const auto publish_visualization=node->declare_parameter<bool>("publish_visualization",false);
     const auto visualization_rate=node->declare_parameter<double>("visualization_rate",30.0);
@@ -27,6 +31,16 @@ int main(int argc, char** argv) {
       throw std::invalid_argument("visualization_rate must be in (0, 1000] Hz");
     kunwei_ft_driver::Client client(scale);
     auto pub=node->create_publisher<geometry_msgs::msg::WrenchStamped>(prefix+"/wrench",rclcpp::SensorDataQoS());
+    rclcpp::Publisher<geometry_msgs::msg::WrenchStamped>::SharedPtr tcp_pub;
+    std::unique_ptr<tf2_ros::Buffer> tf_buffer;
+    std::unique_ptr<tf2_ros::TransformListener> tf_listener;
+    if (!target_frame.empty()) {
+      tcp_pub=node->create_publisher<geometry_msgs::msg::WrenchStamped>(prefix+"/wrench_tcp",10);
+      if (std::string(tcp_pub->get_topic_name())==pub->get_topic_name())
+        throw std::invalid_argument("wrench and wrench_tcp topics must differ");
+      tf_buffer=std::make_unique<tf2_ros::Buffer>(node->get_clock());
+      tf_listener=std::make_unique<tf2_ros::TransformListener>(*tf_buffer,node,false);
+    }
     // RViz creates wrench visuals for every received message. Keep acquisition
     // full-rate and send only the latest sample per display update to RViz.
     rclcpp::Publisher<geometry_msgs::msg::WrenchStamped>::SharedPtr visualization_pub;
@@ -89,6 +103,23 @@ int main(int argc, char** argv) {
             msg.wrench.force.z=wrench[2]; msg.wrench.torque.x=wrench[3];
             msg.wrench.torque.y=wrench[4]; msg.wrench.torque.z=wrench[5];
             pub->publish(msg);
+            if (tcp_pub) {
+              try {
+                geometry_msgs::msg::WrenchStamped tcp_msg=msg;
+                tcp_msg.header.frame_id=target_frame;
+                if (target_frame!=frame) {
+                  const auto tf=tf_buffer->lookupTransform(
+                      target_frame,frame,tf2::getTimestamp(msg));
+                  // Transform both force and moment, including the moment arm.
+                  // Retain the sensor sample timestamp even for static TF.
+                  tf2::doTransform(msg.wrench,tcp_msg.wrench,tf);
+                }
+                tcp_pub->publish(tcp_msg);
+              } catch (const tf2::TransformException& error) {
+                RCLCPP_WARN_THROTTLE(node->get_logger(),*node->get_clock(),5000,
+                                     "Skipping TCP wrench: %s",error.what());
+              }
+            }
             if (visualization_pub) {
               visualization_msg=msg;
               visualization_pending=true;

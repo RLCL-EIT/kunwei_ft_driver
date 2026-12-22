@@ -17,53 +17,36 @@ source install/setup.bash
 
 ## Run
 
-Connect the sensor to the network and use its address:
+Replace the example IP with your sensor address. Choose one launch command.
 
 ```bash
-ros2 launch kunwei_ft_driver visualize.launch.py host:=192.168.1.88 port:=5152
-ros2 topic echo /ft_sensor/wrench
-```
+# Publisher only
+ros2 launch kunwei_ft_driver publish.launch.py host:=192.168.1.88 port:=5152
 
-The visualization shows a KWR75B sensor with the 6 mm ISO 9409-1-50-4 adapter.
-Preview the geometry without connecting to hardware:
+# Publisher and RViz
+ros2 launch kunwei_ft_driver visualize.launch.py host:=192.168.1.88
 
-```bash
+# Offline preview of the KWR75B and 6 mm adapter
 ros2 launch kunwei_ft_driver visualize.launch.py start_driver:=false
 ```
 
-For acquisition without the visualization:
+In another sourced terminal, check the wrench and zero the sensor after samples arrive.
 
 ```bash
-ros2 launch kunwei_ft_driver publish.launch.py host:=192.168.1.88
+ros2 topic echo --once /ft_sensor/wrench
+ros2 service call /ft_sensor/zero std_srvs/srv/Trigger '{}'
 ```
 
-This starts only the sensor publisher, with no RViz or TF publisher.
-The lower-frequency visualization stream is disabled by default, including when running the executable directly.
-Enable it with `publish_visualization:=true` (or `-p publish_visualization:=true` when running the executable directly).
-`visualize.launch.py` enables it automatically.
+## Publisher options
 
-The publisher launch also accepts `host`, `port`, `sensor_prefix`, `sensor_frame`, `unit_scale`, `visualization_rate`, `wrench_topic` and `visualization_topic`.
-
-Set `sensor_prefix` to change the ROS interfaces and frame names (default: `ft_sensor`):
-
-```bash
-ros2 launch kunwei_ft_driver visualize.launch.py sensor_prefix:=wrist_ft
-ros2 launch kunwei_ft_driver publish.launch.py sensor_prefix:=wrist_ft
-ros2 run kunwei_ft_driver kunwei_ft_publisher --ros-args -p sensor_prefix:=wrist_ft
-```
-
-This uses `/wrist_ft/wrench`, `/wrist_ft/zero` and frame `wrist_ft`, plus `/wrist_ft/wrench_visualization` when enabled.
-Prefixes are relative ROS names without leading or trailing slashes; nested prefixes such as `robot1/ft_sensor` are supported.
-Use `frame_id` on the executable or `sensor_frame` on the launch to override the measurement frame independently.
-Use `wrench_topic` and `visualization_topic` to override the launch's output topics independently.
-
-The default `unit_scale` is `9.80665` (kgf/kgf·m to N/N·m).
-Set it to `1.0` if sensor output is already in SI units.
-Software zero is available after receiving samples: `ros2 service call /ft_sensor/zero std_srvs/srv/Trigger '{}'`.
+- `unit_scale` defaults to `9.80665` to convert kgf and kgf·m to N and N·m. Use `1.0` for SI input.
+- `sensor_prefix:=wrist_ft` changes the topic and service prefix and the measurement frame. Nested prefixes such as `robot1/ft_sensor` work too.
+- `sensor_frame` overrides the measurement frame (`frame_id` on the executable).
+- `publish_visualization:=true` enables the display stream. The RViz launch enables it automatically.
+- `target_frame:=fr3_hand_tcp` publishes the zeroed wrench about that frame on `/ft_sensor/wrench_tcp` with the original timestamp. Missing TF skips only this output.
+- Override output topics with `wrench_topic`, `visualization_topic` and `wrench_tcp_topic`.
 
 ## Embed in a robot description
-
-Include the component inside a robot Xacro and attach it to an existing link:
 
 ```xml
 <xacro:include filename="$(find kunwei_ft_driver)/urdf/kunwei_sensor.urdf.xacro"/>
@@ -72,5 +55,5 @@ Include the component inside a robot Xacro and attach it to an existing link:
 
 The macro adds the adapter, sensor body and native measurement frame.
 It accepts `xyz`, `roll`, `pitch`, `yaw`, `adapter_yaw`, `native_frame_yaw`, `adapter_height` and `sensor_height` (metres and radians).
-The default native yaw is 120°; adapter yaw is 0°.
+The default native yaw is 120° and adapter yaw is 0°.
 Use the measurement frame as the publisher's `frame_id`.
